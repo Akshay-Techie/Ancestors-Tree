@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Add Person — AnceTree{% endblock %}
+{% block content %}
+<div class="container">
+  <h1 class="page-title">Add Person</h1>
+  <div id="alert-area"></div>
+  <div class="card">
+    <form id="add-form">
+      <div class="form-group">
+        <label for="name">Name *</label>
+        <input type="text" id="name" class="form-control" required placeholder="Full name">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="father_id">Father</label>
+          <select id="father_id" class="form-control">
+            <option value="">— Select —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="mother_id">Mother</label>
+          <select id="mother_id" class="form-control">
+            <option value="">— Select —</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="birth_year">Birth year</label>
+          <input type="number" id="birth_year" class="form-control" placeholder="e.g. 1920" min="1" max="2100">
+        </div>
+        <div class="form-group">
+          <label for="death_year">Death year</label>
+          <input type="number" id="death_year" class="form-control" placeholder="e.g. 1995" min="1" max="2100">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="gender">Gender</label>
+        <select id="gender" class="form-control">
+          <option value="">—</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="place_of_birth">Place of birth</label>
+          <input type="text" id="place_of_birth" class="form-control" placeholder="City or region">
+        </div>
+        <div class="form-group">
+          <label for="place_of_death">Place of death</label>
+          <input type="text" id="place_of_death" class="form-control" placeholder="City or region">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="notes">Notes</label>
+        <textarea id="notes" class="form-control" rows="4" placeholder="Additional details, stories, etc."></textarea>
+      </div>
+      <div class="form-group">
+        <button type="submit" class="btn btn-primary">Save Person</button>
+        <a href="{{ url_for('web.people') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <h2 class="card-title">Add relationship (tag)</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 1rem;">After saving a person, go to People → View/Edit to add relationships (spouse, sibling, cousin, etc.).</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+  const api = '/api';
+  const alertArea = document.getElementById('alert-area');
+  const form = document.getElementById('add-form');
+  const fatherSelect = document.getElementById('father_id');
+  const motherSelect = document.getElementById('mother_id');
+
+  function showAlert(msg, type) {
+    alertArea.innerHTML = '<div class="alert alert-' + type + '">' + msg + '</div>';
+    setTimeout(() => { alertArea.innerHTML = ''; }, 5000);
+  }
+
+  function loadPeopleOptions() {
+    fetch(api + '/persons').then(r => r.json()).then(people => {
+      const opts = '<option value="">— Select —</option>' + people.map(p => '<option value="' + p.id + '">' + (p.name || '') + '</option>').join('');
+      fatherSelect.innerHTML = opts;
+      motherSelect.innerHTML = opts;
+    }).catch(() => {});
+  }
+
+  form.onsubmit = function(e) {
+    e.preventDefault();
+    const payload = {
+      name: document.getElementById('name').value.trim(),
+      father_id: fatherSelect.value ? parseInt(fatherSelect.value, 10) : null,
+      mother_id: motherSelect.value ? parseInt(motherSelect.value, 10) : null,
+      birth_year: document.getElementById('birth_year').value ? parseInt(document.getElementById('birth_year').value, 10) : null,
+      death_year: document.getElementById('death_year').value ? parseInt(document.getElementById('death_year').value, 10) : null,
+      gender: document.getElementById('gender').value || null,
+      place_of_birth: document.getElementById('place_of_birth').value.trim() || null,
+      place_of_death: document.getElementById('place_of_death').value.trim() || null,
+      notes: document.getElementById('notes').value.trim() || null
+    };
+    if (!payload.name) { showAlert('Name is required.', 'error'); return; }
+    fetch(api + '/persons', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) { showAlert(data.error, 'error'); return; }
+        showAlert('Person added successfully.', 'success');
+        form.reset();
+        loadPeopleOptions();
+      })
+      .catch(() => showAlert('Failed to add person.', 'error'));
+  };
+
+  loadPeopleOptions();
+})();
+</script>
+{% endblock %}

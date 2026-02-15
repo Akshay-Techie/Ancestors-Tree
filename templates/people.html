@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}People — AnceTree{% endblock %}
+{% block content %}
+<div class="container">
+  <h1 class="page-title">People</h1>
+  <div id="alert-area"></div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table" id="people-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Father</th>
+            <th>Mother</th>
+            <th>Birth</th>
+            <th>Death</th>
+            <th>Lifespan</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="people-tbody">
+          <tr><td colspan="7" class="empty-state">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-backdrop" style="display:none;">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-title">Person</h2>
+      <button type="button" class="modal-close" id="modal-close">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" id="modal-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="modal-save">Save</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function() {
+  const api = '/api';
+  const tbody = document.getElementById('people-tbody');
+  const alertArea = document.getElementById('alert-area');
+  const backdrop = document.getElementById('modal-backdrop');
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  let editingId = null;
+  let peopleList = [];
+
+  function showAlert(msg, type) {
+    alertArea.innerHTML = '<div class="alert alert-' + type + '">' + msg + '</div>';
+    setTimeout(() => { alertArea.innerHTML = ''; }, 4000);
+  }
+
+  function renderTable(people) {
+    peopleList = people;
+    if (!people.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No people yet. <a href="/add">Add the first person</a>.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = people.map(p => {
+      const father = people.find(x => x.id === p.father_id);
+      const mother = people.find(x => x.id === p.mother_id);
+      const lifespan = p.lifespan_years != null ? p.lifespan_years + ' yr' : '—';
+      return '<tr data-id="' + p.id + '">' +
+        '<td><strong>' + escapeHtml(p.name) + '</strong></td>' +
+        '<td>' + (father ? escapeHtml(father.name) : '—') + '</td>' +
+        '<td>' + (mother ? escapeHtml(mother.name) : '—') + '</td>' +
+        '<td>' + (p.birth_year ?? '—') + '</td>' +
+        '<td>' + (p.death_year ?? '—') + '</td>' +
+        '<td>' + lifespan + '</td>' +
+        '<td><div class="actions">' +
+        '<button type="button" class="btn btn-secondary btn-sm btn-view">View</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm btn-edit">Edit</button>' +
+        '<button type="button" class="btn btn-danger btn-sm btn-delete">Delete</button>' +
+        '</div></td></tr>';
+    }).join('');
+    tbody.querySelectorAll('.btn-view').forEach(btn => {
+      btn.onclick = () => { const id = parseInt(btn.closest('tr').dataset.id, 10); openView(id); };
+    });
+    tbody.querySelectorAll('.btn-edit').forEach(btn => {
+      btn.onclick = () => { const id = parseInt(btn.closest('tr').dataset.id, 10); openEdit(id); };
+    });
+    tbody.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.onclick = () => { const id = parseInt(btn.closest('tr').dataset.id, 10); deletePerson(id); };
+    });
+  }
+
+  function escapeHtml(s) {
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  function openView(id) {
+    fetch(api + '/persons/' + id).then(r => r.json()).then(p => {
+      modalTitle.textContent = p.name;
+      const relsHtml = (p.relationships && p.relationships.length)
+        ? '<p><strong>Relationships:</strong> ' + p.relationships.map(r => r.relation_type + ': ' + (r.related_name || '')).join(', ') + '</p>'
+        : '<p><strong>Relationships:</strong> None yet.</p>';
+      const others = peopleList.filter(x => x.id !== id);
+      const addRelHtml = others.length
+        ? '<div style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);"><strong>Add relationship (tag)</strong><div class="form-row" style="margin-top:0.5rem;"><select class="form-control" id="rel-person">' + others.map(x => '<option value="' + x.id + '">' + escapeHtml(x.name) + '</option>').join('') + '</select><select class="form-control" id="rel-type"><option value="spouse">Spouse</option><option value="sibling">Sibling</option><option value="cousin">Cousin</option><option value="friend">Friend</option><option value="other">Other</option></select><button type="button" class="btn btn-primary btn-sm" id="btn-add-rel">Add</button></div></div>'
+        : '';
+      modalBody.innerHTML =
+        '<p><strong>Father:</strong> ' + (p.father_name || '—') + '</p>' +
+        '<p><strong>Mother:</strong> ' + (p.mother_name || '—') + '</p>' +
+        '<p><strong>Birth year:</strong> ' + (p.birth_year ?? '—') + '</p>' +
+        '<p><strong>Death year:</strong> ' + (p.death_year ?? '—') + '</p>' +
+        '<p><strong>Lifespan:</strong> ' + (p.lifespan_years != null ? p.lifespan_years + ' years' : '—') + '</p>' +
+        (p.place_of_birth ? '<p><strong>Place of birth:</strong> ' + escapeHtml(p.place_of_birth) + '</p>' : '') +
+        (p.place_of_death ? '<p><strong>Place of death:</strong> ' + escapeHtml(p.place_of_death) + '</p>' : '') +
+        (p.notes ? '<p><strong>Notes:</strong> ' + escapeHtml(p.notes) + '</p>' : '') +
+        relsHtml + addRelHtml;
+      document.getElementById('modal-save').style.display = 'none';
+      backdrop.style.display = 'flex';
+      const btnAdd = document.getElementById('btn-add-rel');
+      if (btnAdd) btnAdd.onclick = () => addRelationship(id);
+    });
+  }
+
+  function addRelationship(personId) {
+    const relatedId = document.getElementById('rel-person').value;
+    const relType = document.getElementById('rel-type').value;
+    if (!relatedId) return;
+    fetch(api + '/persons/' + personId + '/relationships', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ related_person_id: parseInt(relatedId, 10), relation_type: relType })
+    })
+      .then(r => { if (r.ok) openView(personId); else r.json().then(d => showAlert(d.error || 'Failed', 'error')); })
+      .catch(() => showAlert('Failed to add relationship.', 'error'));
+  }
+
+  function openEdit(id) {
+    editingId = id;
+    const p = peopleList.find(x => x.id === id) || {};
+    modalTitle.textContent = 'Edit person';
+    document.getElementById('modal-save').style.display = 'inline-flex';
+    modalBody.innerHTML =
+      '<div class="form-group"><label>Name</label><input type="text" class="form-control" id="edit-name" value="' + escapeHtml(p.name || '') + '"></div>' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label>Father</label><select class="form-control" id="edit-father"><option value="">—</option>' + peopleList.filter(x => x.id !== id).map(x => '<option value="' + x.id + '"' + (x.id === p.father_id ? ' selected' : '') + '>' + escapeHtml(x.name) + '</option>').join('') + '</select></div>' +
+      '<div class="form-group"><label>Mother</label><select class="form-control" id="edit-mother"><option value="">—</option>' + peopleList.filter(x => x.id !== id).map(x => '<option value="' + x.id + '"' + (x.id === p.mother_id ? ' selected' : '') + '>' + escapeHtml(x.name) + '</option>').join('') + '</select></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+      '<div class="form-group"><label>Birth year</label><input type="number" class="form-control" id="edit-birth" value="' + (p.birth_year ?? '') + '" placeholder="e.g. 1920"></div>' +
+      '<div class="form-group"><label>Death year</label><input type="number" class="form-control" id="edit-death" value="' + (p.death_year ?? '') + '" placeholder="e.g. 1995"></div>' +
+      '</div>' +
+      '<div class="form-group"><label>Notes</label><textarea class="form-control" id="edit-notes" rows="3">' + escapeHtml(p.notes || '') + '</textarea></div>';
+    backdrop.style.display = 'flex';
+  }
+
+  function saveEdit() {
+    if (editingId == null) return;
+    const payload = {
+      name: document.getElementById('edit-name').value.trim(),
+      father_id: document.getElementById('edit-father').value ? parseInt(document.getElementById('edit-father').value, 10) : null,
+      mother_id: document.getElementById('edit-mother').value ? parseInt(document.getElementById('edit-mother').value, 10) : null,
+      birth_year: document.getElementById('edit-birth').value ? parseInt(document.getElementById('edit-birth').value, 10) : null,
+      death_year: document.getElementById('edit-death').value ? parseInt(document.getElementById('edit-death').value, 10) : null,
+      notes: document.getElementById('edit-notes').value.trim() || null
+    };
+    fetch(api + '/persons/' + editingId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(r => r.json())
+      .then(() => { backdrop.style.display = 'none'; loadPeople(); showAlert('Updated.', 'success'); })
+      .catch(() => showAlert('Update failed.', 'error'));
+  }
+
+  function deletePerson(id) {
+    if (!confirm('Delete this person? Relationships will be removed.')) return;
+    fetch(api + '/persons/' + id, { method: 'DELETE' })
+      .then(r => { if (r.ok) { loadPeople(); showAlert('Deleted.', 'success'); } else showAlert('Delete failed.', 'error'); });
+  }
+
+  function loadPeople() {
+    fetch(api + '/persons').then(r => r.json()).then(renderTable).catch(() => {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Could not load. Is the app and database running?</td></tr>';
+    });
+  }
+
+  document.getElementById('modal-close').onclick = () => { backdrop.style.display = 'none'; };
+  document.getElementById('modal-cancel').onclick = () => { backdrop.style.display = 'none'; };
+  document.getElementById('modal-save').onclick = saveEdit;
+  backdrop.onclick = (e) => { if (e.target === backdrop) backdrop.style.display = 'none'; };
+
+  loadPeople();
+})();
+</script>
+{% endblock %}

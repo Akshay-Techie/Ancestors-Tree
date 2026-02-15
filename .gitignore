@@ -1,0 +1,9 @@
+# Local secret file – do not commit
+k8s/ancestree-db-secret.yaml
+**/ancestree-db-secret.yaml
+
+__pycache__
+*.pyc
+.venv
+venv
+.env

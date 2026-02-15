@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ancestree-web
+  namespace: ancestree
+  labels:
+    app: ancestree
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ancestree
+  template:
+    metadata:
+      labels:
+        app: ancestree
+    spec:
+      containers:
+        - name: web
+          image: akshaytechie/ancetree:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - secretRef:
+                name: ancestree-db-secret
+          env:
+            - name: FLASK_ENV
+              value: "production"
+            - name: MYSQL_PORT
+              value: "3306"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ancestree-web
+  namespace: ancestree
+spec:
+  selector:
+    app: ancestree
+  ports:
+    - port: 80
+      targetPort: 5000
+      nodePort: 30080
+  type: NodePort

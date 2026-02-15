@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AnceTree{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="{{ url_for('web.index') }}" class="logo">AnceTree</a>
+      <nav class="nav">
+        <a href="{{ url_for('web.index') }}" class="nav-link">Dashboard</a>
+        <a href="{{ url_for('web.tree') }}" class="nav-link">Family Tree</a>
+        <a href="{{ url_for('web.people') }}" class="nav-link">People</a>
+        <a href="{{ url_for('web.add_person') }}" class="nav-link nav-cta">+ Add Person</a>
+      </nav>
+    </div>
+  </header>
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="container">AnceTree — Preserve your roots</div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

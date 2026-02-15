@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AnceTree{% endblock %}
+{% block content %}
+<div class="container">
+  <h1 class="page-title">Dashboard</h1>
+  <div class="dashboard-grid" id="stats-cards">
+    <div class="stat-card">
+      <div class="stat-value" id="stat-total">—</div>
+      <div class="stat-label">Total People</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-lifespan">—</div>
+      <div class="stat-label">With Lifespan Data</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-rels">—</div>
+      <div class="stat-label">Relationships</div>
+    </div>
+  </div>
+  <div class="charts-row">
+    <div class="card">
+      <h2 class="card-title">Lifespan (birth – death)</h2>
+      <div class="chart-container">
+        <canvas id="chart-lifespan"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="card-title">Lifespan in years</h2>
+      <div class="chart-container">
+        <canvas id="chart-years"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+  const api = '/api';
+  async function getSummary() {
+    const r = await fetch(api + '/stats/summary');
+    if (!r.ok) return;
+    const d = await r.json();
+    document.getElementById('stat-total').textContent = d.total_persons;
+    document.getElementById('stat-lifespan').textContent = d.with_lifespan;
+    document.getElementById('stat-rels').textContent = d.relationships_count;
+  }
+  async function getLifespan() {
+    const r = await fetch(api + '/stats/lifespan');
+    if (!r.ok) return [];
+    return r.json();
+  }
+  function drawLifespanChart(data) {
+    const ctx = document.getElementById('chart-lifespan').getContext('2d');
+    const labels = data.map(p => p.name);
+    const birth = data.map(p => p.birth_year);
+    const death = data.map(p => p.death_year);
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Birth year', data: birth, backgroundColor: 'rgba(139, 105, 20, 0.5)', borderColor: 'rgba(139, 105, 20, 0.8)', borderWidth: 1 },
+          { label: 'Death year', data: death, backgroundColor: 'rgba(92, 83, 68, 0.4)', borderColor: 'rgba(92, 83, 68, 0.7)', borderWidth: 1 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        scales: {
+          x: { beginAtZero: false, title: { display: true, text: 'Year' } }
+        },
+        plugins: { legend: { position: 'top' } }
+      }
+    });
+  }
+  function drawYearsChart(data) {
+    const ctx = document.getElementById('chart-years').getContext('2d');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: data.map(p => p.name),
+        datasets: [{
+          label: 'Lifespan (years)',
+          data: data.map(p => p.lifespan_years),
+          backgroundColor: 'rgba(201, 162, 39, 0.6)',
+          borderColor: 'rgba(139, 105, 20, 0.9)',
+          borderWidth: 1
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        scales: {
+          x: { beginAtZero: true, title: { display: true, text: 'Years' } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+  async function init() {
+    await getSummary();
+    const lifespanData = await getLifespan();
+    if (lifespanData.length) {
+      drawLifespanChart(lifespanData);
+      drawYearsChart(lifespanData);
+    } else {
+      document.getElementById('chart-lifespan').parentElement.innerHTML = '<p class="empty-state">Add people with birth and death years to see the chart.</p>';
+      document.getElementById('chart-years').parentElement.innerHTML = '<p class="empty-state">No lifespan data yet.</p>';
+    }
+  }
+  init();
+})();
+</script>
+{% endblock %}
